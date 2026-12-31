@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>极简听书台</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body data-theme="obsidian" data-font="sans">
+  <!-- 顶部极简导航栏 -->
+  <header class="m-top-bar">
+    <div class="m-top-left" id="btnOpenDrawerTop">
+      <span class="seal-mark" aria-hidden="true">听</span>
+      <div class="m-title-col">
+        <strong id="topBookTitle" class="m-book-title">极简听书台</strong>
+        <span id="topChapterSub" class="m-chapter-sub">载入中…</span>
+      </div>
+    </div>
+    <div class="m-top-actions">
+      <button type="button" id="btnBookmarkTop" class="icon-pill" title="书签">☆</button>
+      <button type="button" id="btnSearchTop" class="icon-pill" title="全书搜索">搜</button>
+      <button type="button" id="btnFocusTop" class="icon-pill" title="专注模式">净</button>
+    </div>
+  </header>
+
+  <!-- 专注模式悬浮退出按钮 -->
+  <div id="focusFloatBar" class="focus-float hidden">
+    <button type="button" id="btnExitFocus" class="pill-btn">退出专注</button>
+  </div>
+
+  <!-- 全局错误横幅 -->
+  <div id="alertBanner" class="alert-banner hidden" role="alert">
+    <span id="alertText"></span>
+    <button type="button" id="alertClose" class="alert-close" aria-label="关闭">×</button>
+  </div>
+
+  <!-- 核心阅读画布 -->
+  <main id="readerScroll" class="reader-scroll">
+    <div class="chapter-head-card">
+      <h1 id="readerChapterTitle" class="ch-heading">请选择书籍</h1>
+      <div id="readerChapterMeta" class="ch-meta"></div>
+    </div>
+
+    <article id="readerArticle" class="reader-article">
+      <div class="empty-state">点底部「书架」导入本地 .txt 或 .epub 电子书开始阅读与听书。</div>
+    </article>
+
+    <!-- 多看式页底阅读进度条与滑块 -->
+    <section id="readerProgressFooter" class="prog-footer hidden">
+      <div class="pf-row">
+        <span id="bookPctText">全书 0%</span>
+        <span id="chapterReadTimeText"></span>
+      </div>
+      <div class="pf-slider-row">
+        <input type="range" id="bookProgressSlider" min="0" max="0" value="0" aria-label="章节跳转" />
+      </div>
+      <div id="sliderPreviewHint" class="pf-preview"></div>
+    </section>
+
+    <div id="chapterNavBar" class="chapter-nav hidden">
+      <button type="button" id="btnChPrev" class="nav-ch-btn">← 上一章</button>
+      <button type="button" id="btnChNext" class="nav-ch-btn">下一章 →</button>
+    </div>
+  </main>
+
+  <!-- 自动滚屏浮动控条 -->
+  <div id="autoScrollBar" class="autoscroll-bar hidden">
+    <span class="as-tag">滚屏</span>
+    <button type="button" class="mini-pill as-spd" data-scroll-spd="1">慢</button>
+    <button type="button" class="mini-pill as-spd active" data-scroll-spd="2">中</button>
+    <button type="button" class="mini-pill as-spd" data-scroll-spd="3">快</button>
+    <button type="button" id="btnAutoScrollPause" class="mini-pill">暂停</button>
+    <button type="button" id="btnAutoScrollStop" class="mini-pill">关</button>
+  </div>
+
+  <!-- 实时听书状态细条（播放或加载时显示） -->
+  <div id="nowPlayingStrip" class="np-strip hidden">
+    <span id="npStripText" class="np-strip-text">准备就绪</span>
+    <span id="npSleepBadge" class="np-sleep hidden"></span>
+  </div>
+
+  <!-- 底部单手拇指操作坞 -->
+  <nav class="m-bottom-dock" aria-label="阅读与听书主控栏">
+    <button type="button" class="dock-btn" data-sheet="library">
+      <span class="dock-ico">☰</span>
+      <span class="dock-lbl">书架目录</span>
+    </button>
+    <button type="button" class="dock-btn" data-sheet="audio">
+      <span class="dock-ico">♪</span>
+      <span class="dock-lbl">播控定时</span>
+    </button>
+    <button type="button" id="btnPlayMain" class="dock-play" aria-label="播放或暂停">▶</button>
+    <button type="button" class="dock-btn" data-sheet="reader">
+      <span class="dock-ico">Aa</span>
+      <span class="dock-lbl">护眼排版</span>
+    </button>
+    <button type="button" id="btnProviderDock" class="dock-btn" data-sheet="provider">
+      <span class="dock-ico">✦<span id="dockUpdateDot" class="upd-dot hidden"></span></span>
+      <span class="dock-lbl" id="dockProviderLabel">音源</span>
+    </button>
+  </nav>
+
+  <!-- 底部抽屉遮罩 -->
+  <div id="sheetBackdrop" class="sheet-backdrop hidden"></div>
+
+  <!-- 抽屉 1：书架 / 目录 / 笔记（多看三栏抽屉） -->
+  <section id="sheet-library" class="bottom-sheet sheet-tall hidden" role="dialog" aria-label="书架目录与笔记">
+    <div class="sheet-handle"></div>
+    <header class="sheet-head">
+      <div class="seg-tabs" role="tablist">
+        <button type="button" class="seg-tab active" data-libtab="shelf">书架 <span id="badgeBooks" class="cnt">0</span></button>
+        <button type="button" class="seg-tab" data-libtab="toc">目录 <span id="badgeChapters" class="cnt">0</span></button>
+        <button type="button" class="seg-tab" data-libtab="notes">笔记 <span id="badgeNotes" class="cnt">0</span></button>
+      </div>
+      <button type="button" class="sheet-close" data-close-sheet aria-label="关闭">×</button>
+    </header>
+    <div class="sheet-body">
+      <div id="libpane-shelf" class="lib-pane active">
+        <button type="button" id="btnImportBook" class="primary-full-btn">＋ 导入手机里的 .txt / .epub 电子书</button>
+        <div id="bookList" class="card-list"></div>
+      </div>
+
+      <div id="libpane-toc" class="lib-pane">
+        <input type="search" id="tocSearch" class="m-input" placeholder="搜章节名…" />
+        <div id="tocList" class="toc-list"></div>
+      </div>
+
+      <div id="libpane-notes" class="lib-pane">
+        <div class="row-between">
+          <div class="pill-group">
+            <button type="button" class="mini-pill note-filter active" data-note-filter="all">全部</button>
+            <button type="button" class="mini-pill note-filter" data-note-filter="bookmarks">书签</button>
+            <button type="button" class="mini-pill note-filter" data-note-filter="highlights">划线</button>
+          </div>
+          <button type="button" id="btnExportNotes" class="link-btn">分享/导出 .md</button>
+        </div>
+        <div id="notesList" class="card-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 抽屉 2：听书播控、语速、定时停止与缓存 -->
+  <section id="sheet-audio" class="bottom-sheet hidden" role="dialog" aria-label="播控与定时">
+    <div class="sheet-handle"></div>
+    <header class="sheet-head">
+      <strong>听书播控与定时</strong>
+      <button type="button" class="sheet-close" data-close-sheet aria-label="关闭">×</button>
+    </header>
+    <div class="sheet-body stack">
+      <div class="audio-transport-row">
+        <button type="button" id="btnAudioPrevCh" class="mini-pill">上一章</button>
+        <button type="button" id="btnAudioPrevPara" class="mini-pill">上一段</button>
+        <button type="button" id="btnAudioToggle" class="primary-pill">播放 / 暂停</button>
+        <button type="button" id="btnAudioNextPara" class="mini-pill">下一段</button>
+        <button type="button" id="btnAudioNextCh" class="mini-pill">下一章</button>
+      </div>
+
+      <label class="field">
+        <span class="field-lbl">当前音源音色</span>
+        <select id="voiceSelect" class="m-input"></select>
+      </label>
+
+      <div class="field">
+        <div class="row-between">
+          <span class="field-lbl">应用内朗读音量（独立调节，实时生效）</span>
+          <span id="volumeLabel" class="vol-val">100%</span>
+        </div>
+        <div class="vol-row">
+          <button type="button" id="btnVolMute" class="mini-pill" title="静音或恢复">🔊</button>
+          <input type="range" id="volumeSlider" class="vol-slider" min="0" max="100" step="1" value="100" aria-label="应用内朗读音量" />
+          <button type="button" id="btnVolDec" class="mini-pill">-</button>
+          <button type="button" id="btnVolInc" class="mini-pill">+</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-lbl">朗读倍速</span>
+        <div class="pill-grid-5">
+          <button type="button" class="seg-btn" data-spd-pick="0.8">0.8x</button>
+          <button type="button" class="seg-btn active" data-spd-pick="1">1.0x</button>
+          <button type="button" class="seg-btn" data-spd-pick="1.25">1.25x</button>
+          <button type="button" class="seg-btn" data-spd-pick="1.5">1.5x</button>
+          <button type="button" class="seg-btn" data-spd-pick="1.75">1.75x</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-lbl">每次合并发送字数（合短段更流畅、省请求）</span>
+        <div class="pill-grid-4">
+          <button type="button" class="seg-btn" data-batch-pick="0">逐段</button>
+          <button type="button" class="seg-btn" data-batch-pick="200">200字</button>
+          <button type="button" class="seg-btn active" data-batch-pick="300">300字</button>
+          <button type="button" class="seg-btn" data-batch-pick="450">450字</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-lbl">睡前定时停止（锁屏依然生效）</span>
+        <div class="pill-grid-5">
+          <button type="button" class="seg-btn active" data-sleep-pick="off">关</button>
+          <button type="button" class="seg-btn" data-sleep-pick="15">15分</button>
+          <button type="button" class="seg-btn" data-sleep-pick="30">30分</button>
+          <button type="button" class="seg-btn" data-sleep-pick="60">60分</button>
+          <button type="button" class="seg-btn" data-sleep-pick="chapter">本章完</button>
+        </div>
+      </div>
+
+      <div class="row-between info-strip">
+        <span id="cacheStatsText">语音缓存：0 段</span>
+        <button type="button" id="btnClearCache" class="mini-pill">清空缓存</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 抽屉 3：多看护眼主题、排版与滚屏 -->
+  <section id="sheet-reader" class="bottom-sheet hidden" role="dialog" aria-label="护眼主题与排版">
+    <div class="sheet-handle"></div>
+    <header class="sheet-head">
+      <strong>护眼主题与排版</strong>
+      <button type="button" class="sheet-close" data-close-sheet aria-label="关闭">×</button>
+    </header>
+    <div class="sheet-body stack">
+      <div class="field">
+        <span class="field-lbl">护眼纸张主题</span>
+        <div class="theme-swatches">
+          <button type="button" class="theme-swatch active" data-theme-pick="obsidian"><span class="sw sw-obsidian"></span><span>玄墨</span></button>
+          <button type="button" class="theme-swatch" data-theme-pick="oled"><span class="sw sw-oled"></span><span>纯黑</span></button>
+          <button type="button" class="theme-swatch" data-theme-pick="paper"><span class="sw sw-paper"></span><span>米纸</span></button>
+          <button type="button" class="theme-swatch" data-theme-pick="sage"><span class="sw sw-sage"></span><span>豆沙绿</span></button>
+          <button type="button" class="theme-swatch" data-theme-pick="parchment"><span class="sw sw-parchment"></span><span>羊皮卷</span></button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-lbl">正文字体</span>
+        <div class="pill-grid-3">
+          <button type="button" class="seg-btn active" data-font-pick="sans">雅黑清晰</button>
+          <button type="button" class="seg-btn" data-font-pick="serif">书宋印刷</button>
+          <button type="button" class="seg-btn" data-font-pick="kaiti">古风楷体</button>
+        </div>
+      </div>
+
+      <div class="row-between">
+        <span class="field-lbl">字号大小</span>
+        <div class="stepper">
+          <button type="button" id="btnFontDec" class="mini-pill">A-</button>
+          <span id="fontSizeLabel" class="fs-val">19</span>
+          <button type="button" id="btnFontInc" class="mini-pill">A+</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-lbl">行距</span>
+        <div class="pill-grid-3">
+          <button type="button" class="seg-btn" data-lh-pick="1.6">紧凑</button>
+          <button type="button" class="seg-btn active" data-lh-pick="1.9">舒适</button>
+          <button type="button" class="seg-btn" data-lh-pick="2.2">宽松</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <span class="field-lbl">段间距</span>
+        <div class="pill-grid-3">
+          <button type="button" class="seg-btn" data-gap-pick="6">紧凑</button>
+          <button type="button" class="seg-btn active" data-gap-pick="12">适中</button>
+          <button type="button" class="seg-btn" data-gap-pick="22">疏朗</button>
+        </div>
+      </div>
+
+      <div class="row-between">
+        <label class="check-row">
+          <input type="checkbox" id="cfgClickToSpeak" checked />
+          <span>点段落直接朗读（纯看书可关闭）</span>
+        </label>
+        <button type="button" id="btnAutoScrollSheet" class="mini-pill">自动滚屏</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 抽屉 4：语音音源切换 + 多音字纠音 -->
+  <section id="sheet-provider" class="bottom-sheet sheet-tall hidden" role="dialog" aria-label="语音音源与多音字">
+    <div class="sheet-handle"></div>
+    <header class="sheet-head">
+      <div class="seg-tabs">
+        <button type="button" class="seg-tab active" data-ptop="engines">语音音源</button>
+        <button type="button" class="seg-tab" data-ptop="pron">多音字 <span id="badgePron" class="cnt">0</span></button>
+        <button type="button" class="seg-tab" data-ptop="update">更新<span id="tabUpdateDot" class="upd-dot hidden"></span></button>
+      </div>
+      <button type="button" class="sheet-close" data-close-sheet aria-label="关闭">×</button>
+    </header>
+    <div class="sheet-body">
+      <!-- 音源设置子页 -->
+      <div id="ppane-engines" class="lib-pane active stack">
+        <div class="pill-grid-4">
+          <button type="button" class="prov-tab active" data-prov="system">手机离线</button>
+          <button type="button" class="prov-tab" data-prov="minimax">MiniMax</button>
+          <button type="button" class="prov-tab" data-prov="siliconflow">硅基流动</button>
+          <button type="button" class="prov-tab" data-prov="openai_compat">自定义</button>
+        </div>
+
+        <div class="prov-pane active" data-prov-pane="system">
+          <div class="info-box">使用手机自带中文离线语音（完全免费、断网可听）。若无声音请在手机「系统设置 → 文字转语音」确认已启用中文语音包。</div>
+          <label class="field">
+            <span class="field-lbl">系统音色</span>
+            <select id="sysVoiceSelect" class="m-input"></select>
+          </label>
+        </div>
+
+        <div class="prov-pane" data-prov-pane="minimax">
+          <div class="info-box">MiniMax 海螺语音，中文有声书情感最强。支持锁屏后台连播，听过的段自动缓存不重复扣费。</div>
+          <label class="field">
+            <div class="row-between"><span class="field-lbl">MiniMax API Key</span><span id="mmKeyStatus" class="key-badge">未填写</span></div>
+            <div class="key-row">
+              <input type="password" id="mmApiKey" class="m-input" placeholder="贴入 API Key（已保存时留空不变）" />
+              <button type="button" id="btnClearMmKey" class="mini-pill hidden">清除</button>
+            </div>
+          </label>
+          <div class="two-col">
+            <label class="field"><span class="field-lbl">预设音色</span><select id="mmVoiceSelect" class="m-input"></select></label>
+            <label class="field"><span class="field-lbl">模型</span><select id="mmModelSelect" class="m-input"></select></label>
+          </div>
+          <div class="two-col">
+            <label class="field"><span class="field-lbl">情绪风格</span><select id="mmEmotionSelect" class="m-input"></select></label>
+            <label class="field"><span class="field-lbl">GroupId（选填）</span><input type="text" id="mmGroupId" class="m-input" placeholder="新版可留空" /></label>
+          </div>
+          <label class="field">
+            <span class="field-lbl">自定义复刻 voice_id（留空用预设）</span>
+            <input type="text" id="mmCustomVoice" class="m-input" placeholder="选填" />
+          </label>
+          <label class="field">
+            <div class="row-between">
+              <span class="field-lbl">接口地址</span>
+              <span><button type="button" id="btnMmCnUrl" class="link-btn">国内站</button> · <button type="button" id="btnMmIntlUrl" class="link-btn">国际站</button></span>
+            </div>
+            <input type="text" id="mmBaseUrl" class="m-input" placeholder="https://api.minimaxi.com/v1/t2a_v2" />
+          </label>
+        </div>
+
+        <div class="prov-pane" data-prov-pane="siliconflow">
+          <div class="info-box">硅基流动国内直连，内置阿里 CosyVoice2 高清音色。在 <strong>cloud.siliconflow.cn</strong> 新建密钥贴到下方即可。</div>
+          <label class="field">
+            <div class="row-between"><span class="field-lbl">硅基流动 API Key</span><span id="sfKeyStatus" class="key-badge">未填写</span></div>
+            <div class="key-row">
+              <input type="password" id="sfApiKey" class="m-input" placeholder="sk- 开头密钥（已保存时留空不变）" />
+              <button type="button" id="btnClearSfKey" class="mini-pill hidden">清除</button>
+            </div>
+          </label>
+          <div class="two-col">
+            <label class="field"><span class="field-lbl">预设音色</span><select id="sfVoiceSelect" class="m-input"></select></label>
+            <label class="field"><span class="field-lbl">模型</span><input type="text" id="sfModel" class="m-input" /></label>
+          </div>
+          <label class="field">
+            <span class="field-lbl">自定义克隆 URI（选填）</span>
+            <input type="text" id="sfCustomVoice" class="m-input" placeholder="speech:xxx" />
+          </label>
+          <label class="field">
+            <div class="row-between"><span class="field-lbl">接口地址</span><button type="button" id="btnSfResetUrl" class="link-btn">恢复默认</button></div>
+            <input type="text" id="sfBaseUrl" class="m-input" />
+          </label>
+        </div>
+
+        <div class="prov-pane" data-prov-pane="openai_compat">
+          <div class="info-box">适配任何 OpenAI <code>/v1/audio/speech</code> 兼容服务或局域网开源配音服务。</div>
+          <label class="field"><span class="field-lbl">完整地址（必填）</span><input type="text" id="customBaseUrl" class="m-input" placeholder="https://.../v1/audio/speech" /></label>
+          <div class="two-col">
+            <label class="field"><span class="field-lbl">模型</span><input type="text" id="customModel" class="m-input" /></label>
+            <label class="field"><span class="field-lbl">音色</span><input type="text" id="customVoice" class="m-input" /></label>
+          </div>
+          <label class="field">
+            <div class="row-between"><span class="field-lbl">API Key（选填）</span><span id="customKeyStatus" class="key-badge">未填写</span></div>
+            <div class="key-row">
+              <input type="password" id="customApiKey" class="m-input" placeholder="留空表示免鉴权" />
+              <button type="button" id="btnClearCustomKey" class="mini-pill hidden">清除</button>
+            </div>
+          </label>
+        </div>
+
+        <div id="providerTestResult" class="test-msg hidden"></div>
+
+        <div class="two-col">
+          <button type="button" id="btnTestProvider" class="outline-full-btn">试听测试</button>
+          <button type="button" id="btnSaveProvider" class="primary-full-btn">保存并启用</button>
+        </div>
+      </div>
+
+      <!-- 多音字子页 -->
+      <div id="ppane-pron" class="lib-pane stack">
+        <div class="info-box">人名/地名读错时添加替换词，只改朗读发音，不改原文字。</div>
+        <form id="pronForm" class="pron-form">
+          <input type="text" id="pronSrc" class="m-input" placeholder="原词（如 长孙）" required />
+          <input type="text" id="pronDst" class="m-input" placeholder="读音词（如 掌孙）" required />
+          <button type="submit" class="primary-pill">添加</button>
+        </form>
+        <div id="pronList" class="card-list"></div>
+      </div>
+
+      <!-- 应用更新子页（从 GitHub Releases 自动检查与覆盖安装） -->
+      <div id="ppane-update" class="lib-pane stack">
+        <div class="info-strip row-between">
+          <span>当前版本：<strong id="updCurrentVer" style="color:var(--gold)">v1.0.3</strong></span>
+          <span id="updBadge" class="key-badge">未检测</span>
+        </div>
+
+        <label class="field">
+          <span class="field-lbl">GitHub 仓库（发布 Release 附 .apk 即可触发更新）</span>
+          <input type="text" id="updRepoInput" class="m-input" placeholder="Goochuu/audiobook" />
+        </label>
+
+        <label class="field">
+          <span class="field-lbl">下载加速前缀（选填；国内直连慢时可填，留空为官方直连）</span>
+          <input type="text" id="updProxyInput" class="m-input" placeholder="留空直连，或如 https://gh-proxy.com/" />
+        </label>
+
+        <div id="updReleaseCard" class="item-card hidden">
+          <div class="row-between">
+            <strong id="updRelTitle" style="color:var(--gold)">发现新版本</strong>
+            <span id="updRelMeta" class="muted-text"></span>
+          </div>
+          <pre id="updReleaseNotes" class="upd-notes"></pre>
+        </div>
+
+        <div id="updProgressBox" class="item-card hidden">
+          <div class="row-between muted-text">
+            <span id="updProgLabel">正在下载更新包…</span>
+            <strong id="updProgPct" style="color:var(--gold)">0%</strong>
+          </div>
+          <div class="book-prog-track" style="height:6px">
+            <div id="updProgFill" class="book-prog-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div id="updStatusMsg" class="test-msg hidden"></div>
+
+        <div class="stack">
+          <button type="button" id="btnCheckUpdate" class="outline-full-btn">检查 GitHub 新版本</button>
+          <button type="button" id="btnDownloadUpdate" class="primary-full-btn hidden">立即下载并安装新版</button>
+          <button type="button" id="btnInstallReadyApk" class="primary-full-btn hidden">唤起安装已下载的新版</button>
+          <button type="button" id="btnCancelUpdate" class="danger-full-btn hidden">取消下载</button>
+        </div>
+
+        <div class="info-box">
+          发布流程：在电脑用 <code>build_apk.bat</code> 编出 <code>极简听书台.apk</code>，打开 GitHub 仓库 → Releases → 发布新标签（如 <code>v1.0.4</code>）并把 APK 作为附件上传即可。本地同电脑签名可直接覆盖升级，不丢书架和密钥。
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 抽屉 5：全书搜索 -->
+  <section id="sheet-search" class="bottom-sheet sheet-tall hidden" role="dialog" aria-label="全书搜索">
+    <div class="sheet-handle"></div>
+    <header class="sheet-head">
+      <strong>全书全文搜索</strong>
+      <button type="button" class="sheet-close" data-close-sheet aria-label="关闭">×</button>
+    </header>
+    <div class="sheet-body stack">
+      <form id="bookSearchForm" class="search-form">
+        <input type="search" id="bookSearchInput" class="m-input" placeholder="搜人名、地名或关键词…" />
+        <button type="submit" class="primary-pill">搜索</button>
+      </form>
+      <div id="bookSearchMeta" class="muted-text">输入关键词即可秒搜整本书所有章节。</div>
+      <div id="bookSearchList" class="card-list"></div>
+    </div>
+  </section>
+
+  <!-- 抽屉 6：段落长按 / 划线批注浮层 -->
+  <section id="sheet-note" class="bottom-sheet hidden" role="dialog" aria-label="划线与想法">
+    <div class="sheet-handle"></div>
+    <header class="sheet-head">
+      <strong id="noteEditorTitle">段落操作与划线笔记</strong>
+      <button type="button" class="sheet-close" data-close-sheet aria-label="关闭">×</button>
+    </header>
+    <div class="sheet-body stack">
+      <blockquote id="noteEditorQuote" class="note-quote"></blockquote>
+      <div id="paraQuickRow" class="pill-grid-3">
+        <button type="button" id="btnNoteSpeak" class="mini-pill">从这句朗读</button>
+        <button type="button" id="btnNoteBookmark" class="mini-pill">加入/取消书签</button>
+        <button type="button" id="btnNoteCopy" class="mini-pill">复制文字</button>
+      </div>
+      <div class="row-between">
+        <span class="field-lbl">划线高亮颜色</span>
+        <div class="hl-dots">
+          <button type="button" class="hl-dot hl-dot-gold active" data-note-color="gold" title="暖金"></button>
+          <button type="button" class="hl-dot hl-dot-jade" data-note-color="jade" title="青玉"></button>
+          <button type="button" class="hl-dot hl-dot-crimson" data-note-color="crimson" title="朱砂"></button>
+        </div>
+      </div>
+      <textarea id="noteEditorText" class="m-input note-ta" rows="3" placeholder="写下这一段的想法或批注（留空也可只保留划线）…"></textarea>
+      <div class="two-col">
+        <button type="button" id="btnDeleteHighlight" class="danger-full-btn hidden">删除划线</button>
+        <button type="button" id="btnSaveNote" class="primary-full-btn">保存划线 / 想法</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

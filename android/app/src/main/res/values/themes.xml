@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.DuokanAudio" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:statusBarColor">#151822</item>
+        <item name="android:navigationBarColor">#151822</item>
+        <item name="android:windowBackground">#0d0f15</item>
+    </style>
+</resources>

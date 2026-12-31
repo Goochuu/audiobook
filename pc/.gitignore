@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.tts_cache/
+library/
+output/
+config.json
+tts_secrets.json

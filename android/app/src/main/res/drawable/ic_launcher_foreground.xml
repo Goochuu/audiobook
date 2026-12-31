@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 简约书页 + 耳机声波符号 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34,58 C34,44 42,35 54,35 C66,35 74,44 74,58"
+        android:strokeWidth="5.5"
+        android:strokeColor="#FFF8F0"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FFF8F0"
+        android:pathData="M31,56 L38,56 Q41,56 41,59 L41,70 Q41,73 38,73 L33,73 Q29,73 29,69 L29,59 Q29,56 31,56 Z" />
+    <path
+        android:fillColor="#FFF8F0"
+        android:pathData="M70,56 L77,56 Q79,56 79,59 L79,69 Q79,73 75,73 L70,73 Q67,73 67,70 L67,59 Q67,56 70,56 Z" />
+    <path
+        android:fillColor="#F6E1B6"
+        android:pathData="M48,54 L63,63 L48,72 Z" />
+</vector>

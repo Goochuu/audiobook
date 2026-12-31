@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>极简免费听书台</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- 顶部极简指令条 -->
+  <header class="top-bar">
+    <div class="bar-left">
+      <span class="seal-mark" aria-hidden="true">听</span>
+      <div class="book-head-meta">
+        <strong id="topBookTitle" class="top-book-title">极简免费听书台</strong>
+        <span id="topChapterHint" class="top-chapter-hint">拖入 .txt 或 .epub 即可听书</span>
+      </div>
+    </div>
+
+    <div class="bar-right">
+      <label class="bar-btn bar-btn-primary file-trigger" title="导入本地 .txt 或 .epub 电子书">
+        <span>＋ 导入书籍</span>
+        <input type="file" id="bookFileInput" accept=".txt,.epub" class="sr-only" />
+      </label>
+
+      <button type="button" id="btnProviderTrigger" class="bar-btn bar-btn-outline tool-trigger" data-tool="provider" aria-expanded="false" aria-controls="popoverProvider" title="切换微软免费、硅基流动、MiniMax 等语音音源">
+        <span>音源</span>
+        <span id="badgeProvider" class="provider-pill">微软免费</span>
+        <span class="caret" aria-hidden="true">▾</span>
+      </button>
+
+      <button type="button" class="bar-btn tool-trigger" data-tool="pron" aria-expanded="false" aria-controls="popoverPron">
+        <span>多音字</span>
+        <span id="badgePron" class="bar-count">0</span>
+        <span class="caret" aria-hidden="true">▾</span>
+      </button>
+
+      <button type="button" class="bar-btn tool-trigger" data-tool="export" aria-expanded="false" aria-controls="popoverExport">
+        <span>导出 MP3</span>
+        <span id="exportRunningDot" class="dirty-dot hidden"></span>
+        <span class="caret" aria-hidden="true">▾</span>
+      </button>
+
+      <button type="button" id="btnOpenOutput" class="bar-btn" title="打开 MP3 导出目录">目录</button>
+    </div>
+  </header>
+
+  <!-- 弹层 0：语音音源切换（微软免费 / 硅基流动 / MiniMax / 自定义兼容接口） -->
+  <section id="popoverProvider" class="popover popover-provider hidden" role="dialog" aria-label="语音音源设置">
+    <header class="popover-head">
+      <strong>语音音源设置</strong>
+      <button type="button" class="popover-close" data-close-popover aria-label="关闭">×</button>
+    </header>
+    <div class="popover-body">
+      <div class="provider-tabs" role="tablist" aria-label="选择音源引擎">
+        <button type="button" class="prov-tab active" data-prov="edge" role="tab" aria-selected="true">微软免费</button>
+        <button type="button" class="prov-tab" data-prov="siliconflow" role="tab" aria-selected="false">硅基流动</button>
+        <button type="button" class="prov-tab" data-prov="minimax" role="tab" aria-selected="false">MiniMax</button>
+        <button type="button" class="prov-tab" data-prov="openai_compat" role="tab" aria-selected="false">自定义</button>
+      </div>
+
+      <!-- 微软免费 -->
+      <div class="prov-pane active" data-prov-pane="edge">
+        <div class="prov-info-box">
+          完全免费、无需密钥，已内置 10 款中文普通话、东北/陕西/台腔/粤语自然音色，支持后台提前缓冲 3 段。
+        </div>
+        <label class="field">
+          <span class="field-label">默认音色</span>
+          <select id="edgeVoiceSelect" class="input-std"></select>
+        </label>
+      </div>
+
+      <!-- 硅基流动 -->
+      <div class="prov-pane" data-prov-pane="siliconflow">
+        <div class="prov-info-box">
+          国内直连，内置阿里 CosyVoice2 高清音色。到 <strong>cloud.siliconflow.cn</strong> →「API 密钥」新建并粘贴到下方（密钥仅存在你本地电脑）。
+        </div>
+        <label class="field">
+          <div class="field-label-row">
+            <span class="field-label">硅基流动 API Key</span>
+            <span id="sfKeyStatus" class="key-badge">未填写</span>
+          </div>
+          <div class="key-input-row">
+            <input type="password" id="sfApiKey" class="input-std" placeholder="贴入 sk- 开头的密钥（已保存时留空不变）" autocomplete="off" />
+            <button type="button" id="btnClearSfKey" class="mini-pill hidden">清除</button>
+          </div>
+        </label>
+        <div class="export-range-row">
+          <label class="field">
+            <span class="field-label">预设音色</span>
+            <select id="sfVoiceSelect" class="input-std"></select>
+          </label>
+          <label class="field">
+            <span class="field-label">语音模型</span>
+            <input type="text" id="sfModel" class="input-std" placeholder="FunAudioLLM/CosyVoice2-0.5B" />
+          </label>
+        </div>
+        <label class="field">
+          <span class="field-label">自定义克隆音色 URI（选填；留空用上面预设）</span>
+          <input type="text" id="sfCustomVoice" class="input-std" placeholder="如 speech:my-voice:xxx（在官网上传音频后获取）" />
+        </label>
+        <label class="field">
+          <div class="field-label-row">
+            <span class="field-label">接口地址</span>
+            <button type="button" id="btnSfResetUrl" class="mini-link">恢复国内默认</button>
+          </div>
+          <input type="text" id="sfBaseUrl" class="input-std" placeholder="https://api.siliconflow.cn/v1/audio/speech" />
+        </label>
+        <p class="guard-note">省额度保护：翻书不提前请求，仅播放时缓冲下 1 段；听过的段自动缓存，重复听不扣费。</p>
+      </div>
+
+      <!-- MiniMax 海螺 -->
+      <div class="prov-pane" data-prov-pane="minimax">
+        <div class="prov-info-box">
+          中文有声书情感天花板。到 <strong>platform.minimaxi.com</strong> →「接口密钥」创建密钥贴到下方（密钥仅存在你本地电脑）。
+        </div>
+        <label class="field">
+          <div class="field-label-row">
+            <span class="field-label">MiniMax API Key</span>
+            <span id="mmKeyStatus" class="key-badge">未填写</span>
+          </div>
+          <div class="key-input-row">
+            <input type="password" id="mmApiKey" class="input-std" placeholder="贴入 MiniMax API Key（已保存时留空不变）" autocomplete="off" />
+            <button type="button" id="btnClearMmKey" class="mini-pill hidden">清除</button>
+          </div>
+        </label>
+        <div class="export-range-row">
+          <label class="field">
+            <span class="field-label">预设音色</span>
+            <select id="mmVoiceSelect" class="input-std"></select>
+          </label>
+          <label class="field">
+            <span class="field-label">语音模型</span>
+            <select id="mmModelSelect" class="input-std"></select>
+          </label>
+        </div>
+        <div class="export-range-row">
+          <label class="field">
+            <span class="field-label">情绪风格</span>
+            <select id="mmEmotionSelect" class="input-std"></select>
+          </label>
+          <label class="field">
+            <span class="field-label">GroupId（选填，新版可留空）</span>
+            <input type="text" id="mmGroupId" class="input-std" placeholder="旧版账号按需填写" />
+          </label>
+        </div>
+        <label class="field">
+          <span class="field-label">自定义复刻 voice_id（选填；留空用上面预设）</span>
+          <input type="text" id="mmCustomVoice" class="input-std" placeholder="填入声音复刻生成的专属 ID" />
+        </label>
+        <label class="field">
+          <div class="field-label-row">
+            <span class="field-label">接口地址</span>
+            <span class="inline-links">
+              <button type="button" id="btnMmCnUrl" class="mini-link">国内站</button>
+              <button type="button" id="btnMmIntlUrl" class="mini-link">国际站</button>
+            </span>
+          </div>
+          <input type="text" id="mmBaseUrl" class="input-std" placeholder="https://api.minimaxi.com/v1/t2a_v2" />
+        </label>
+        <p class="guard-note">省额度保护：翻书不提前请求，仅播放时缓冲下 1 段；听过的段自动缓存，重复听不扣费。</p>
+      </div>
+
+      <!-- 自定义 OpenAI 兼容接口 -->
+      <div class="prov-pane" data-prov-pane="openai_compat">
+        <div class="prov-info-box">
+          适配任何 OpenAI <code>/v1/audio/speech</code> 兼容服务，支持第三方中转，也支持以后在自己电脑部署开源语音整合包。
+        </div>
+        <label class="field">
+          <span class="field-label">接口完整地址（必填）</span>
+          <input type="text" id="customBaseUrl" class="input-std" placeholder="如 http://127.0.0.1:8000/v1/audio/speech" />
+        </label>
+        <div class="export-range-row">
+          <label class="field">
+            <span class="field-label">模型名称</span>
+            <input type="text" id="customModel" class="input-std" placeholder="tts-1" />
+          </label>
+          <label class="field">
+            <span class="field-label">音色名称</span>
+            <input type="text" id="customVoice" class="input-std" placeholder="alloy" />
+          </label>
+        </div>
+        <label class="field">
+          <div class="field-label-row">
+            <span class="field-label">API Key（本机免鉴权接口可留空）</span>
+            <span id="customKeyStatus" class="key-badge">未填写</span>
+          </div>
+          <div class="key-input-row">
+            <input type="password" id="customApiKey" class="input-std" placeholder="需要密钥时贴入（已保存时留空不变）" autocomplete="off" />
+            <button type="button" id="btnClearCustomKey" class="mini-pill hidden">清除</button>
+          </div>
+        </label>
+      </div>
+
+      <div class="batch-strip">
+        <div class="field-label-row">
+          <span class="field-label">按字数合并发送（合短段更连贯、少请求）</span>
+          <span id="batchCharsHint" class="key-badge">推荐 300 字</span>
+        </div>
+        <div class="batch-pills">
+          <button type="button" class="mini-pill batch-pick" data-batch-pick="0">逐段</button>
+          <button type="button" class="mini-pill batch-pick" data-batch-pick="200">200字</button>
+          <button type="button" class="mini-pill batch-pick active" data-batch-pick="300">300字</button>
+          <button type="button" class="mini-pill batch-pick" data-batch-pick="450">450字</button>
+        </div>
+      </div>
+
+      <div id="providerTestResult" class="prov-test-msg hidden"></div>
+
+      <div class="popover-foot prov-foot">
+        <button type="button" id="btnTestProvider" class="bar-btn bar-btn-outline">试听测试</button>
+        <button type="button" id="btnSaveProvider" class="bar-btn bar-btn-primary">保存并启用</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 弹层 1：多音字纠音 -->
+  <section id="popoverPron" class="popover hidden" role="dialog" aria-label="多音字纠音">
+    <header class="popover-head">
+      <strong>多音字纠音</strong>
+      <button type="button" class="popover-close" data-close-popover aria-label="关闭">×</button>
+    </header>
+    <div class="popover-body">
+      <p class="hint-text">人名/地名读错时添加词组替换，只改朗读发音，不改正文原字。</p>
+      <form id="pronForm" class="pron-form">
+        <input type="text" id="pronSrc" class="input-std" placeholder="原词（如 长孙）" required />
+        <span class="pron-arrow">→</span>
+        <input type="text" id="pronDst" class="input-std" placeholder="读音词（如 掌孙）" required />
+        <button type="submit" class="bar-btn bar-btn-primary">添加</button>
+      </form>
+      <ul id="pronList" class="pron-list"></ul>
+    </div>
+  </section>
+
+  <!-- 弹层 2：单章 / 批量导出 MP3 放手机听 -->
+  <section id="popoverExport" class="popover popover-export hidden" role="dialog" aria-label="导出 MP3 到手机">
+    <header class="popover-head">
+      <strong>导出 MP3（放手机离线听）</strong>
+      <button type="button" class="popover-close" data-close-popover aria-label="关闭">×</button>
+    </header>
+    <div class="popover-body">
+      <div class="stack">
+        <div class="export-range-row">
+          <label class="field">
+            <span class="field-label">起始章节</span>
+            <select id="expStartCh" class="input-std"></select>
+          </label>
+          <label class="field">
+            <span class="field-label">结束章节</span>
+            <select id="expEndCh" class="input-std"></select>
+          </label>
+        </div>
+
+        <div class="export-quick-row">
+          <button type="button" id="btnExpThisChapter" class="mini-pill">仅当前章</button>
+          <button type="button" id="btnExpNext10" class="mini-pill">后 10 章</button>
+          <button type="button" id="btnExpAll" class="mini-pill">整本书</button>
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="cfgExportLrc" checked />
+          <span>同时导出 .lrc 同步歌词（手机播放器可看文字）</span>
+        </label>
+
+        <div id="exportProgressBox" class="export-progress hidden">
+          <div class="export-prog-top">
+            <span id="exportProgressLabel">准备导出…</span>
+            <strong id="exportProgressPct">0%</strong>
+          </div>
+          <div class="prog-track">
+            <div id="exportProgressFill" class="prog-fill"></div>
+          </div>
+        </div>
+
+        <div class="cache-strip">
+          <span id="cacheStatsText" class="hint-text" style="margin:0">本地语音缓存：0 段</span>
+          <button type="button" id="btnClearCache" class="mini-pill">清空缓存</button>
+        </div>
+
+        <div class="popover-foot">
+          <button type="button" id="btnCancelExport" class="bar-btn bar-btn-danger hidden">取消导出</button>
+          <button type="button" id="btnOpenBookOut" class="bar-btn bar-btn-outline hidden">打开目录</button>
+          <button type="button" id="btnStartExport" class="bar-btn bar-btn-primary">开始导出</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 弹层 3：多看式排版与护眼主题设置 -->
+  <section id="popoverReader" class="popover popover-reader hidden" role="dialog" aria-label="阅读排版与主题">
+    <header class="popover-head">
+      <strong>排版与护眼主题</strong>
+      <button type="button" class="popover-close" data-close-popover aria-label="关闭">×</button>
+    </header>
+    <div class="popover-body">
+      <div class="stack">
+        <div class="field">
+          <span class="field-label">护眼纸张主题</span>
+          <div class="theme-swatches" role="radiogroup" aria-label="护眼纸张主题">
+            <button type="button" class="theme-swatch active" data-theme-pick="obsidian">
+              <span class="swatch-dot swatch-obsidian"></span><span>玄墨夜读</span>
+            </button>
+            <button type="button" class="theme-swatch" data-theme-pick="oled">
+              <span class="swatch-dot swatch-oled"></span><span>纯黑深睡</span>
+            </button>
+            <button type="button" class="theme-swatch" data-theme-pick="paper">
+              <span class="swatch-dot swatch-paper"></span><span>柔暖米纸</span>
+            </button>
+            <button type="button" class="theme-swatch" data-theme-pick="sage">
+              <span class="swatch-dot swatch-sage"></span><span>豆沙护眼</span>
+            </button>
+            <button type="button" class="theme-swatch" data-theme-pick="parchment">
+              <span class="swatch-dot swatch-parchment"></span><span>羊皮古卷</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">正文字体</span>
+          <div class="seg-row">
+            <button type="button" class="seg-btn active" data-font-pick="sans">雅黑清晰</button>
+            <button type="button" class="seg-btn" data-font-pick="serif">书宋印刷</button>
+            <button type="button" class="seg-btn" data-font-pick="kaiti">古风楷体</button>
+          </div>
+        </div>
+
+        <div class="typo-row">
+          <span class="field-label">字号大小</span>
+          <div class="stepper">
+            <button type="button" id="btnFontDec" class="mini-pill" title="缩小字号">A-</button>
+            <span id="fontSizeLabel" class="font-size-val">19</span>
+            <button type="button" id="btnFontInc" class="mini-pill" title="放大字号">A+</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">行距</span>
+          <div class="seg-row">
+            <button type="button" class="seg-btn" data-lh-pick="1.6">紧凑</button>
+            <button type="button" class="seg-btn active" data-lh-pick="1.9">舒适</button>
+            <button type="button" class="seg-btn" data-lh-pick="2.2">宽松</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">段间距</span>
+          <div class="seg-row">
+            <button type="button" class="seg-btn" data-gap-pick="6">紧凑</button>
+            <button type="button" class="seg-btn active" data-gap-pick="12">适中</button>
+            <button type="button" class="seg-btn" data-gap-pick="22">疏朗</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="field-label">版心宽度</span>
+          <div class="seg-row">
+            <button type="button" class="seg-btn" data-width-pick="640">窄栏</button>
+            <button type="button" class="seg-btn active" data-width-pick="740">标准</button>
+            <button type="button" class="seg-btn" data-width-pick="920">宽屏</button>
+          </div>
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="cfgClickToSpeak" checked />
+          <span>点击段落直接朗读（拖选文字时自动防误触；纯看书可关闭）</span>
+        </label>
+      </div>
+    </div>
+  </section>
+
+  <!-- 弹层 4：全书全文搜索 -->
+  <section id="popoverSearch" class="popover popover-search hidden" role="dialog" aria-label="全书搜索">
+    <header class="popover-head">
+      <strong>全书搜索</strong>
+      <button type="button" class="popover-close" data-close-popover aria-label="关闭">×</button>
+    </header>
+    <div class="popover-body">
+      <form id="bookSearchForm" class="search-form">
+        <input type="search" id="bookSearchInput" class="input-std" placeholder="搜人名、地名或句子（Ctrl+F）…" />
+        <button type="submit" class="bar-btn bar-btn-primary">搜索</button>
+      </form>
+      <div id="bookSearchMeta" class="hint-text search-meta">输入关键词即可秒搜整本书所有章节。</div>
+      <div id="bookSearchList" class="search-result-list"></div>
+    </div>
+  </section>
+
+  <!-- 划词悬浮工具条（多看式划线 / 笔记 / 复制 / 朗读） -->
+  <div id="selectionBar" class="selection-bar hidden" role="toolbar" aria-label="划词操作">
+    <button type="button" class="hl-dot hl-dot-gold" data-sel-hl="gold" title="暖金高亮"></button>
+    <button type="button" class="hl-dot hl-dot-jade" data-sel-hl="jade" title="青玉高亮"></button>
+    <button type="button" class="hl-dot hl-dot-crimson" data-sel-hl="crimson" title="朱砂高亮"></button>
+    <span class="sel-sep" aria-hidden="true"></span>
+    <button type="button" id="btnSelNote" class="sel-act">写笔记</button>
+    <button type="button" id="btnSelCopy" class="sel-act">复制</button>
+    <button type="button" id="btnSelSpeak" class="sel-act">朗读</button>
+  </div>
+
+  <!-- 划线笔记查看 / 编辑浮层 -->
+  <section id="noteEditorPop" class="note-editor-pop hidden" role="dialog" aria-label="划线笔记">
+    <header class="popover-head">
+      <strong id="noteEditorTitle">添加想法</strong>
+      <button type="button" id="btnCloseNoteEditor" class="popover-close" aria-label="关闭">×</button>
+    </header>
+    <div class="popover-body">
+      <div class="stack">
+        <blockquote id="noteEditorQuote" class="note-quote"></blockquote>
+        <div class="note-color-row">
+          <span class="field-label">高亮色</span>
+          <div class="note-color-dots">
+            <button type="button" class="hl-dot hl-dot-gold active" data-note-color="gold" title="暖金"></button>
+            <button type="button" class="hl-dot hl-dot-jade" data-note-color="jade" title="青玉"></button>
+            <button type="button" class="hl-dot hl-dot-crimson" data-note-color="crimson" title="朱砂"></button>
+          </div>
+        </div>
+        <textarea id="noteEditorText" class="input-std note-textarea" rows="3" placeholder="写下这一段的想法或批注（可留空，仅保留划线）…"></textarea>
+        <div class="popover-foot prov-foot">
+          <button type="button" id="btnDeleteHighlight" class="bar-btn bar-btn-danger hidden">删除划线</button>
+          <button type="button" id="btnSaveNote" class="bar-btn bar-btn-primary">保存笔记</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 专注阅读模式退出浮钮 + 自动滚屏小控条 -->
+  <div id="focusFloatBar" class="focus-float-bar hidden">
+    <button type="button" id="btnExitFocus" class="bar-btn bar-btn-outline">退出专注（Esc / F）</button>
+  </div>
+
+  <div id="autoScrollBar" class="autoscroll-bar hidden" role="region" aria-label="自动滚屏控制">
+    <span class="as-label">自动滚屏</span>
+    <button type="button" class="mini-pill as-spd" data-scroll-spd="1">慢</button>
+    <button type="button" class="mini-pill as-spd active" data-scroll-spd="2">中</button>
+    <button type="button" class="mini-pill as-spd" data-scroll-spd="3">快</button>
+    <button type="button" id="btnAutoScrollPause" class="mini-pill">暂停</button>
+    <button type="button" id="btnAutoScrollStop" class="mini-pill">关闭</button>
+  </div>
+
+  <!-- 全局错误条 -->
+  <div id="alertBanner" class="alert-banner hidden" role="alert">
+    <span id="alertText"></span>
+    <button type="button" id="alertClose" class="alert-close" aria-label="关闭">×</button>
+  </div>
+
+  <!-- 拖拽导入遮罩 -->
+  <div id="dropOverlay" class="drop-overlay hidden" aria-hidden="true">
+    <div class="drop-box">松手即可导入 .txt / .epub 电子书</div>
+  </div>
+
+  <!-- 主工作骨架：左书架/目录 + 右上阅读区 + 右下播放条 -->
+  <main class="shell">
+    <!-- 左栏：书架与章节目录 -->
+    <aside class="sidebar-panel" aria-label="书架与目录">
+      <header class="panel-head">
+        <div class="tab-group" role="tablist">
+          <button type="button" class="side-tab active" data-sidetab="shelf" role="tab" aria-selected="true">
+            书架 <span id="badgeBooks" class="tab-count">0</span>
+          </button>
+          <button type="button" class="side-tab" data-sidetab="toc" role="tab" aria-selected="false">
+            目录 <span id="badgeChapters" class="tab-count">0</span>
+          </button>
+          <button type="button" class="side-tab" data-sidetab="notes" role="tab" aria-selected="false">
+            笔记 <span id="badgeNotes" class="tab-count">0</span>
+          </button>
+        </div>
+      </header>
+
+      <div id="pane-shelf" class="side-pane active">
+        <div id="bookList" class="book-list"></div>
+        <div class="shelf-foot-hint">把 .txt / .epub 直接拖进窗口也能导入</div>
+      </div>
+
+      <div id="pane-toc" class="side-pane">
+        <div class="toc-search-wrap">
+          <input type="search" id="tocSearch" class="input-std toc-search" placeholder="搜章节名…" />
+        </div>
+        <div id="tocList" class="toc-list"></div>
+      </div>
+
+      <div id="pane-notes" class="side-pane">
+        <div class="notes-toolbar">
+          <div class="notes-filter-group">
+            <button type="button" class="mini-pill note-filter active" data-note-filter="all">全部</button>
+            <button type="button" class="mini-pill note-filter" data-note-filter="bookmarks">书签</button>
+            <button type="button" class="mini-pill note-filter" data-note-filter="highlights">划线</button>
+          </div>
+          <button type="button" id="btnExportNotes" class="mini-link" title="导出本书所有书签和划线笔记为 Markdown">导出笔记</button>
+        </div>
+        <div id="notesList" class="notes-list"></div>
+      </div>
+    </aside>
+
+    <!-- 右栏：上阅读正文 + 下播控栏 -->
+    <section class="main-col" aria-label="阅读与播放区">
+      <div class="reader-panel">
+        <header class="panel-head reader-head">
+          <div class="reader-ch-info">
+            <strong id="readerChapterTitle">请选择或导入一本书</strong>
+            <span id="readerChapterProgress" class="reader-sub"></span>
+          </div>
+          <div class="reader-tools">
+            <button type="button" id="btnSearchBook" class="mini-pill tool-trigger" data-tool="search" aria-expanded="false" aria-controls="popoverSearch" title="全书搜索（Ctrl+F）">搜全书</button>
+            <button type="button" id="btnBookmarkToggle" class="mini-pill" title="添加或取消当前段书签（快捷键 B）">☆ 书签</button>
+            <button type="button" class="mini-pill tool-trigger" data-tool="reader" aria-expanded="false" aria-controls="popoverReader" title="护眼纸张主题与字号排版">Aa 排版 ▾</button>
+            <button type="button" id="btnAutoScrollToggle" class="mini-pill" title="开启自动慢速滚屏看书">滚屏</button>
+            <button type="button" id="btnFocusToggle" class="mini-pill" title="隐藏侧栏与顶栏进入专注阅读（快捷键 F）">专注</button>
+          </div>
+        </header>
+
+        <div id="readerScroll" class="reader-scroll">
+          <article id="readerArticle" class="reader-article">
+            <div class="empty-state">左侧选择示例书，或直接拖入本地 .txt / .epub 电子书开始听书。</div>
+          </article>
+          <div id="readerProgressFooter" class="reader-prog-footer hidden">
+            <div class="rpf-meta">
+              <span id="bookPctText">全书 0%</span>
+              <span id="chapterReadTimeText"></span>
+            </div>
+            <div class="rpf-scrubber">
+              <input type="range" id="bookProgressSlider" min="0" max="0" value="0" aria-label="快速跳转章节" />
+              <span id="sliderPreviewHint" class="rpf-preview"></span>
+            </div>
+          </div>
+          <div id="chapterNavBar" class="chapter-nav hidden">
+            <button type="button" id="btnChPrevBottom" class="bar-btn bar-btn-outline">← 上一章</button>
+            <button type="button" id="btnChNextBottom" class="bar-btn bar-btn-outline">下一章 →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部播控坞 -->
+      <footer class="player-panel" aria-label="播放控制栏">
+        <div class="player-status">
+          <div id="nowPlayingLine" class="np-line">准备就绪 · 点击段落或按空格播放</div>
+          <div id="nowPlayingSub" class="np-sub">微软免费语音 · 边播边缓冲</div>
+        </div>
+
+        <div class="player-controls">
+          <button type="button" id="btnPrevCh" class="ctrl-btn" title="上一章" aria-label="上一章">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.5v9M12.5 3.8L6.5 8l6 4.2V3.8z" fill="currentColor" stroke="none"/><path d="M3.5 3.5v9"/></svg>
+          </button>
+          <button type="button" id="btnPrevPara" class="ctrl-btn" title="上一段（←）" aria-label="上一段">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.2 3.4L5.6 8l4.6 4.6"/></svg>
+          </button>
+          <button type="button" id="btnPlayToggle" class="ctrl-play" title="播放 / 暂停（空格）" aria-label="播放或暂停">▶</button>
+          <button type="button" id="btnNextPara" class="ctrl-btn" title="下一段（→）" aria-label="下一段">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.8 3.4L10.4 8l-4.6 4.6"/></svg>
+          </button>
+          <button type="button" id="btnNextCh" class="ctrl-btn" title="下一章" aria-label="下一章">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3.8L9.5 8l-6 4.2V3.8z" fill="currentColor" stroke="none"/><path d="M12.5 3.5v9"/></svg>
+          </button>
+        </div>
+
+        <div class="player-prefs">
+          <div class="vol-ctrl" title="应用内朗读音量">
+            <button type="button" id="btnVolMute" class="vol-mute-btn" aria-label="静音或恢复">🔊</button>
+            <input type="range" id="volumeSlider" class="vol-range" min="0" max="100" step="1" value="100" aria-label="应用内朗读音量" />
+            <span id="volumeLabel" class="vol-pct">100%</span>
+          </div>
+          <select id="voiceSelect" class="input-std pref-voice" aria-label="朗读音色"></select>
+          <select id="speedSelect" class="input-std pref-speed" aria-label="朗读倍速">
+            <option value="0.8">0.8x</option>
+            <option value="0.9">0.9x</option>
+            <option value="1">1.0x</option>
+            <option value="1.15">1.15x</option>
+            <option value="1.25">1.25x</option>
+            <option value="1.5">1.5x</option>
+            <option value="1.75">1.75x</option>
+            <option value="2">2.0x</option>
+          </select>
+          <select id="sleepSelect" class="input-std pref-sleep" aria-label="定时停止">
+            <option value="off">定时: 关</option>
+            <option value="15">15 分钟</option>
+            <option value="30">30 分钟</option>
+            <option value="60">60 分钟</option>
+            <option value="chapter">播完本章</option>
+          </select>
+          <span id="sleepCountdown" class="sleep-badge hidden"></span>
+        </div>
+      </footer>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

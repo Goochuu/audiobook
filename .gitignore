@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.tts_cache/
+library/
+output/
+config.json
+tts_secrets.json
+pronunciation.json
+.gradle/
+.idea/
+local.properties
+build/
+**/build/
+*.apk
+*.iml
+.DS_Store
+Thumbs.db
